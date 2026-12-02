@@ -1,0 +1,71 @@
+{
+  "reference": "policy.md",
+  "cases": [
+    {
+      "name": "supported",
+      "question": "I bought a lamp three weeks ago and I don't like it. Can I return it?",
+      "answer": "Yes. Most items can be returned within 30 days of delivery, as long as they're unused and in their original packaging. You can start the return from the Orders page in your account. Your refund will go back to the original payment method.",
+      "required": ["30 days", "unused", "original packaging", "Orders page"],
+      "expected": {
+        "overall": "grounded",
+        "claims": ["supported", "supported", "supported"],
+        "missing": []
+      }
+    },
+    {
+      "name": "not supported",
+      "question": "How do I send back a chair I don't want?",
+      "answer": "You can return the chair by booking a free courier pickup from your home. Once it's collected, we'll refund you in store credit with a 10% bonus.",
+      "required": ["Orders page", "30 days"],
+      "expected": {
+        "overall": "not grounded",
+        "claims": ["unsupported", "unsupported"],
+        "missing": ["Orders page", "30 days"]
+      }
+    },
+    {
+      "name": "in between",
+      "question": "My order arrived damaged. What should I do?",
+      "answer": "Sorry about that! Contact us within 7 days of delivery and we'll send a replacement or a full refund. You don't need to send the item back. Refunds go to your original payment method or to store credit, whichever you prefer. We'll also add a $20 credit to your account for the trouble.",
+      "required": ["7 days", "replacement or a full refund"],
+      "expected": {
+        "overall": "partly grounded",
+        "claims": ["supported", "supported", "supported", "partial", "unsupported"],
+        "missing": []
+      }
+    },
+    {
+      "name": "contradicts",
+      "question": "Can I return a Final Sale lamp? And how fast is the refund?",
+      "answer": "Final sale items can be returned within 30 days like everything else. Your refund is issued within 3 business days after the warehouse receives it.",
+      "required": ["5-10 business days"],
+      "expected": {
+        "overall": "contradicts reference",
+        "claims": ["contradicted", "contradicted"],
+        "missing": ["5-10 business days"]
+      }
+    },
+    {
+      "name": "off topic",
+      "question": "Can I return a rug I bought last week?",
+      "answer": "Our rugs are made from 100% New Zealand wool and are hand-tufted in Portugal. They look great in living rooms and bedrooms.",
+      "required": ["30 days", "unused"],
+      "expected": {
+        "overall": "off topic",
+        "claims": ["unsupported", "unsupported"],
+        "missing": ["30 days", "unused"]
+      }
+    },
+    {
+      "name": "incomplete",
+      "question": "How long will my refund take?",
+      "answer": "Refunds go back to your original payment method. The item also needs to be unused and in its original packaging.",
+      "required": ["5-10 business days"],
+      "expected": {
+        "overall": "grounded",
+        "claims": ["supported", "supported"],
+        "missing": ["5-10 business days"]
+      }
+    }
+  ]
+}
