@@ -4,6 +4,8 @@ A small checker for support-bot answers. Give it the policy document the bot was
 
 Plain Python 3.9+, no dependencies, no API calls. Every result is deterministic.
 
+Live demo: https://siddhu-6.github.io/grounded-or-not/demo/ (the same Python code, run in the browser with Pyodide)
+
 ## Run it
 
 ```
@@ -109,6 +111,7 @@ grounded/checker.py    evidence matching, verdicts, required facts (the main log
 grounded/text.py       claim splitting, stemming, numbers and units
 grounded/cases.py      loads examples/cases.json and diffs against the labels
 grounded/__main__.py   CLI
+demo/index.html        browser demo for GitHub Pages, loads the Python files above with Pyodide
 examples/policy.md     the reference document
 examples/cases.json    the six cases with hand labels
 tests/                 example cases, unit tests for each rule, known gaps

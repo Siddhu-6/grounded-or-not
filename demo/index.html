@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>grounded-or-not demo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --fg: #1c1c1c; --muted: #666; --line: #d9d9d4; --bg: #f7f7f4; --card: #fff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 64px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p.lead { margin: 0 0 20px; color: var(--muted); max-width: 760px; }
+  a { color: inherit; }
+  label { display: block; font-weight: 600; font-size: 13px; margin: 0 0 6px; }
+  textarea, select {
+    width: 100%; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    border: 1px solid var(--line); border-radius: 6px; padding: 10px; background: var(--card); color: var(--fg);
+  }
+  select { font-family: inherit; font-size: 14px; width: auto; padding: 6px 8px; }
+  textarea { resize: vertical; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px; }
+  @media (max-width: 760px) { .row { grid-template-columns: 1fr; } }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+  .question { color: var(--muted); font-size: 14px; margin: -4px 0 14px; min-height: 1em; }
+  button {
+    font: inherit; font-weight: 600; padding: 8px 18px; border-radius: 6px; cursor: pointer;
+    border: 1px solid #1c1c1c; background: #1c1c1c; color: #fff;
+  }
+  button:disabled { opacity: .5; cursor: default; }
+  .hint { color: var(--muted); font-size: 13px; }
+  #status { color: var(--muted); font-size: 14px; }
+  #results { margin-top: 22px; }
+  .overall { font-size: 17px; margin: 0 0 12px; }
+  .claim { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
+  .claim .text { margin-left: 8px; }
+  .detail { margin: 4px 0 0 0; font-size: 13px; color: var(--muted); }
+  .detail b { color: var(--fg); font-weight: 600; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; }
+  .supported { background: #e2f2e6; color: #1d6b34; }
+  .partial { background: #fbefd5; color: #835400; }
+  .contradicted { background: #f9e0dc; color: #9c2419; }
+  .unsupported { background: #ebebe8; color: #4d4d4d; }
+  .extra { margin-top: 14px; font-size: 14px; }
+  .error { color: #9c2419; }
+  footer { margin-top: 36px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>grounded-or-not</h1>
+  <p class="lead">
+    Paste a policy and an AI support answer. Every claim in the answer gets checked against the policy:
+    supported, partial, contradicted or unsupported. This page runs the same Python code as the
+    <a href="https://github.com/Siddhu-6/grounded-or-not">repository</a>, in your browser.
+  </p>
+
+  <div class="bar">
+    <label for="example" style="margin:0">Load an example</label>
+    <select id="example"><option value="">Your own text</option></select>
+  </div>
+  <div class="question" id="question"></div>
+
+  <div class="row">
+    <div>
+      <label for="reference">Reference document</label>
+      <textarea id="reference" rows="16" spellcheck="false"></textarea>
+    </div>
+    <div>
+      <label for="answer">AI answer</label>
+      <textarea id="answer" rows="9"></textarea>
+      <label for="required" style="margin-top:12px">Required facts <span class="hint">(optional, one per line)</span></label>
+      <textarea id="required" rows="4"></textarea>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button id="check" disabled>Check answer</button>
+    <span id="status">Loading Python in your browser. The first load takes a few seconds.</span>
+  </div>
+
+  <div id="results"></div>
+
+  <footer>
+    The page loads <code>grounded/text.py</code> and <code>grounded/checker.py</code> from the repository and runs them with
+    <a href="https://pyodide.org">Pyodide</a>. Your text is not sent anywhere.
+    Shortcut: Ctrl/Cmd + Enter to check.
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
+<script>
+const SOURCES = ["__init__.py", "text.py", "checker.py"];
+const $ = (id) => document.getElementById(id);
+let runCheck = null;
+let cases = [];
+let policy = "";
+
+function fetchOk(url) {
+  return fetch(url).then((r) => {
+    if (!r.ok) throw new Error(`could not load ${url} (${r.status})`);
+    return r;
+  });
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function detail(label, text) {
+  const p = el("p", "detail");
+  p.append(el("b", "", label + " "), document.createTextNode(text));
+  return p;
+}
+
+async function boot() {
+  const [pyodide, files, data, policyText] = await Promise.all([
+    loadPyodide(),
+    Promise.all(SOURCES.map((f) => fetchOk(`../grounded/${f}`).then((r) => r.text()))),
+    fetchOk("../examples/cases.json").then((r) => r.json()),
+    fetchOk("../examples/policy.md").then((r) => r.text()),
+  ]);
+
+  pyodide.FS.mkdirTree("/home/pyodide/grounded");
+  SOURCES.forEach((f, i) => pyodide.FS.writeFile(`/home/pyodide/grounded/${f}`, files[i]));
+  runCheck = pyodide.runPython(`
+import json, sys
+sys.path.insert(0, "/home/pyodide")
+from grounded import check
+
+def run(reference, answer, required_json):
+    try:
+        return json.dumps(check(reference, answer, json.loads(required_json)).to_dict())
+    except ValueError as err:
+        return json.dumps({"error": str(err)})
+
+run
+`);
+
+  cases = data.cases;
+  policy = policyText;
+  cases.forEach((c, i) => $("example").append(new Option(c.name, String(i))));
+
+  const start = cases.findIndex((c) => c.name === "in between");
+  $("example").value = String(Math.max(start, 0));
+  loadExample();
+  $("check").disabled = false;
+  $("status").textContent = "";
+  check();
+}
+
+function loadExample() {
+  const i = $("example").value;
+  if (i === "") {
+    $("question").textContent = "";
+    return;
+  }
+  const c = cases[Number(i)];
+  $("reference").value = policy;
+  $("answer").value = c.answer;
+  $("required").value = (c.required || []).join("\n");
+  $("question").textContent = `Customer asked: "${c.question}"`;
+}
+
+function check() {
+  if (!runCheck) return;
+  const required = $("required").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  const report = JSON.parse(runCheck($("reference").value, $("answer").value, JSON.stringify(required)));
+  render(report);
+}
+
+function render(report) {
+  const out = $("results");
+  out.replaceChildren();
+  if (report.error) {
+    out.append(el("p", "error", report.error));
+    return;
+  }
+
+  const counts = {};
+  report.claims.forEach((c) => (counts[c.verdict] = (counts[c.verdict] || 0) + 1));
+  const summary = ["supported", "partial", "contradicted", "unsupported"]
+    .filter((v) => counts[v]).map((v) => `${counts[v]} ${v}`).join(", ");
+  const overall = el("p", "overall");
+  overall.append(el("b", "", "Overall: " + report.overall), document.createTextNode(summary ? `  (${summary})` : ""));
+  out.append(overall);
+
+  for (const c of report.claims) {
+    const box = el("div", "claim");
+    box.append(el("span", "tag " + c.verdict, c.verdict), el("span", "text", c.text));
+    if (!c.evidence.length) box.append(detail("", "Nothing in the reference backs this."));
+    c.evidence.forEach((e) => box.append(detail("ref:", e)));
+    c.conflicts.forEach((x) => box.append(detail("conflict:", x)));
+    if (c.verdict === "partial" && c.not_found.length) box.append(detail("not in ref:", c.not_found.join(", ")));
+    out.append(box);
+  }
+
+  if (report.missing_facts.length) out.append(detail("Missing required facts:", report.missing_facts.join("; ")));
+  if (report.skipped.length) out.append(detail("Skipped as filler:", report.skipped.join(" | ")));
+}
+
+$("example").addEventListener("change", () => { loadExample(); check(); });
+$("check").addEventListener("click", check);
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") check();
+});
+["reference", "answer", "required"].forEach((id) =>
+  $(id).addEventListener("input", () => { $("example").value = ""; $("question").textContent = ""; })
+);
+
+boot().catch((err) => {
+  $("status").textContent = "";
+  $("results").replaceChildren(el("p", "error", "Could not start: " + err.message));
+});
+</script>
+</body>
+</html>
